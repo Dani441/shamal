@@ -41,7 +41,10 @@ const FRAG = /* glsl */`
   float ripA=(1.-slip*.85)*(1.-onroad*.92)*smoothstep(.28,.55,n0.g+n1.r*.35);
   vec4 r1=texture(tSand,q*vec2(.19,.23)),r2=texture(tSand,q*vec2(.043,.061)+.37);
   vec2 dn=(r1.xy*2.-1.)*near*ripA*1.15+(r2.xy*2.-1.)*mid*(.35+.4*ripA)*.75;
-  float hD=mix(.5,r1.z,near*ripA)*.6+r2.z*.4;
+  float hD=mix(.5,r1.z,near*ripA)*.6+r2.z*.4;float relief=1.;
+  #if TQ>0
+  {vec2 l2=vec2(dot(uSun.xz,wp),dot(uSun.xz,wd));float tl=.055/max(uSun.y,.16);vec2 o1=l2*tl*vec2(.19,.23)*1.5,o2=l2*tl*vec2(.043,.061)*4.;float a1=texture(tSand,q*vec2(.19,.23)+o1).z-r1.z,b1=texture(tSand,q*vec2(.19,.23)+o1*.45).z-r1.z,a2=texture(tSand,q*vec2(.043,.061)+.37+o2).z-r2.z;relief=1.-near*ripA*.62*smoothstep(.02,.20,max(a1,b1*1.4))-.30*mid*(1.-onroad)*smoothstep(.04,.26,a2);}
+  #endif
   #if TQ>0
   vec4 r3=texture(tSand,X*1.7);dn+=(r3.xy*2.-1.)*smoothstep(26.,5.,dist)*.30*(1.-onroad*.5);
   #endif
@@ -78,10 +81,10 @@ const FRAG = /* glsl */`
     alb=mix(alb,vec3(.13,.17,.045)*(.6+n2.r),mk.w*smoothstep(.45,.62,n1.b*.6+n2.r*.5)*(1.-onroad)*(1.-wet)*.55*(1.-rk));}
   // saltation: sheets of grains streaming low across the ground
   float stw=texture(tNoise,vec2(q.x*.045+n1.r*.12,q.y*.0055-uTime*.21)).r*texture(tNoise,vec2(q.x*.21,q.y*.018-uTime*.55)).g;float stk=smoothstep(.27,.46,stw)*smoothstep(260.,20.,dist)*(1.-rk*.6)*smoothstep(3.,60.,dist+20.);alb=mix(alb,uSandCol*1.18,stk*.38);N=normalize(mix(N,Ng,stk*.4));
-  s.N=N;s.Ng=Ng;s.alb=alb;s.rough=rough;s.ao=ao*(.12+.88*mk.y)*mix(1.,.72+.5*hD,near*.6);s.wrap=.22*sss;s.sss=alb*vec3(.55,.36,.20)*sss*sat(.35+crest*1.6);
+  s.N=N;s.Ng=Ng;s.alb=alb;s.rough=rough;s.ao=ao*(.12+.88*mk.y)*mix(1.,.72+.5*hD,near*.6);s.ao*=mix(1.,relief,.45);s.alb*=mix(1.,relief,.55*(1.-rk));s.wrap=.22*sss;s.sss=alb*vec3(.55,.36,.20)*sss*sat(.35+crest*1.6);
   // mica sparkle
   #if TQ>0
-  if(dist<55.&&rk<.5){vec2 g=X*38.;vec2 c=floor(g);float h=hash12(c);if(h>.982){vec3 gn=normalize(N+(vec3(hash12(c+3.),hash12(c+9.),hash12(c+17.))-.5)*1.5);float sp=pow(sat(dot(reflect(-s.V,gn),uSun)),260.);s.emi+=uSunCol*sp*22.*smoothstep(.5,.1,length(g-c-.5))*smoothstep(55.,10.,dist)*uSpecks*sat(terrainSun(vP))*(1.-onroad*.6);}}
+  if(dist<55.&&rk<.5){vec2 g=X*38.;vec2 c=floor(g);float h=hash12(c);if(h>.986+.014*onroad){vec3 gn=normalize(N+(vec3(hash12(c+3.),hash12(c+9.),hash12(c+17.))-.5)*1.5);float sp=pow(sat(dot(reflect(-s.V,gn),uSun)),260.);s.emi+=uSunCol*sp*22.*smoothstep(.5,.1,length(g-c-.5))*smoothstep(55.,10.,dist)*uSpecks*sat(terrainSun(vP))*(1.-onroad);}}
   #endif
 `;
 export class Terrain {

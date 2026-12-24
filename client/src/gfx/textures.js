@@ -15,7 +15,7 @@ vec3 vor(vec2 u,int per,int s){vec2 p=u*float(per),b=floor(p),f=p-b;float d1=9.,
 const sandH = `float H(vec2 u){float w=fb(u,4,3,1)*.055+fb(u+.3,9,2,5)*.016;float amp=.55+.9*fb(u,3,2,31);float ph=(u.y+w)*22.;float t=fract(ph);float r=t<.68?pow(t/.68,1.3):1.-pow((t-.68)/.32,.8);r=smoothstep(0.,1.,r);
   return r*.55*clamp(amp,.15,1.)+fb(u,24,4,7)*.22+vn(u*256.,256,3)*.07+.2;}`;
 const rockH = `float H(vec2 u){vec2 q=u+vec2(fb(u,5,4,3),fb(u,5,4,13))*.05;float b=fb(q*vec2(1.,1.),4,6,21)*.9;float l=fb(vec2(q.x*1.,q.y*1.),3,3,61);float bed=fract((q.y+l*.10)*9.);bed=smoothstep(0.,.25,bed)*smoothstep(1.,.82,bed);
-  vec3 v=vor(q,7,41);float cr=smoothstep(.0,.09,v.y-v.x);vec3 v2=vor(q+.13,17,43);float cr2=smoothstep(.0,.13,v2.y-v2.x);return .42+b*.55+bed*.13+cr*.16+cr2*.05*cr+(v.z-.5)*.14+fb(u,40,3,51)*.10;}`;
+  vec3 v=vor(q,7,41);float cr=smoothstep(.0,.09,v.y-v.x);vec3 v2=vor(q+.13,17,43);float cr2=smoothstep(.0,.13,v2.y-v2.x);return .42+b*.55+bed*.13+cr*.10+cr2*.05*cr+(v.z-.5)*.14+fb(u,40,3,51)*.10;}`;
 const NRM = (S, k, a) => `${NOI}${S}void main(){vec2 u=vUv;float e=1./${'SZ'};float h=H(u),x=H(u+vec2(e,0.))-H(u-vec2(e,0.)),y=H(u+vec2(0.,e))-H(u-vec2(0.,e));vec3 n=normalize(vec3(-x*${k},-y*${k},1.));gl_FragColor=vec4(n.xy*.5+.5,clamp(h,0.,1.),${a});}`;
 export function makeTextures(r, aniso, hi) {
   const tile = (size, frag, o = {}) => { const t = rt(size, size, { type: THREE.UnsignedByteType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter, wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping, anisotropy: aniso, ...o }); const m = pass(frag.replaceAll('SZ', size.toFixed(1)), {}, { bare: true }); blit(r, m, t); m.dispose(); return t.texture; };

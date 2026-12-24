@@ -37,8 +37,8 @@ export function setSky(key, az, theme) {
 export const SKY_FRAG = /* glsl */`
 vec3 skyFull(vec3 d,float discs){vec3 c=skyCol(d);float mu=dot(d,uSun);
   if(d.y>0.){ // two drifting cloud decks, lit by how much sun leaks through them
-    vec2 p=d.xz/(d.y+.12);vec2 w=uWind*uTime*.0016;float a=texture(tNoise,p*.055+w).r,b=texture(tNoise,p*.17+w*1.7+a*.12).g,e=texture(tNoise,vec2(dot(p,uWind),dot(p,vec2(-uWind.y,uWind.x))*3.2)*.11+w*2.).r;
-    float cl=smoothstep(.52,.86,a*.62+b*.40)*.75+smoothstep(.5,.85,e*.7+a*.35)*.35;cl*=smoothstep(.02,.20,d.y);vec3 lc=uSunCol*(.10+.55*pow(sat(mu*.5+.5),6.)+1.3*pow(sat(mu),40.))+uAmbUp*.9;c=mix(c,lc,sat(cl)*.72);
+    vec2 p=d.xz/(d.y+.12);vec2 w=uWind*uTime*.0016;vec2 ls=normalize(uSun.xz+1e-4)*.03;float a=texture(tNoise,p*.055+w).r,b=texture(tNoise,p*.17+w*1.7+a*.12).g,e=texture(tNoise,vec2(dot(p,uWind),dot(p,vec2(-uWind.y,uWind.x))*3.2)*.11+w*2.).r;
+    float cl=smoothstep(.52,.86,a*.62+b*.40)*.75+smoothstep(.5,.85,e*.7+a*.35)*.35;cl*=smoothstep(.02,.20,d.y);float th=texture(tNoise,(p+ls*2.)*.055+w).r*.62+texture(tNoise,(p+ls)*.17+w*1.7+a*.12).g*.40;float lit=smoothstep(.26,-.12,th-(a*.62+b*.40))*(1.1-.55*sat(cl));vec3 lc=uSunCol*lit*.42+uSunCol*(.06+.55*pow(sat(mu*.5+.5),6.)+1.3*pow(sat(mu),40.))+uAmbUp*.9;c=mix(c,lc,sat(cl)*.72);
     if(uNight>.5){vec2 g=d.xz/(1.+d.y)*190.;vec2 i=floor(g);float h=hash12(i);vec2 f=g-i-.5-(vec2(hash12(i+7.),hash12(i+13.))-.5)*.6;c+=step(.965,h)*smoothstep(.13,.0,length(f))*vec3(.8,.9,1.1)*.35*smoothstep(.12,.55,d.y)*(1.-cl)*(.6+.4*sin(uTime*3.+h*99.));}}
   float disc=smoothstep(.99994,.99998,mu)*step(0.,d.y+.02);c+=discs*uSunCol*disc*160.;return c;}
 `;

@@ -6,19 +6,19 @@ export const U = {
   tHeight: u(null), tSlope: u(null), tSunH: u(null), tMask: u(null), tTrack: u(null), tSky: u(null), tEnv: u(null), tSand: u(null), tRock: u(null), tNoise: u(null), tWave: u(null), tCaus: u(null),
   tRut: u(null), uRutC: u(new THREE.Vector3(0, 0, 0)), tShadow: u(null), tShadowZ: u(null), uShM: u([new THREE.Matrix4(), new THREE.Matrix4()]), uShOn: u(1), uShTexel: u(new THREE.Vector2(1 / 2048, 1 / 1024)),
   uSandCol: u(new THREE.Vector3()), uRockCol: u(new THREE.Vector3()), uLake: u(new THREE.Vector4(0, 0, -1, 8)), uWind: u(new THREE.Vector2(1, 0)),
-  uHead: u([new THREE.Vector4(), new THREE.Vector4()]), uHeadD: u([new THREE.Vector4(), new THREE.Vector4()]), uClipY: u(-1e4), uFogK: u(1), uNight: u(0), uSpecks: u(1),
+  uHead: u([new THREE.Vector4(), new THREE.Vector4()]), uHeadD: u([new THREE.Vector4(), new THREE.Vector4()]), uClipY: u(-1e4), uFogK: u(1), uNight: u(0), uSpecks: u(1), uFr: u(0), uCloud: u(.6),
   tRip: u(null), uRipC: u(new THREE.Vector3(0, 0, 0)),
 };
 export const WORLD_GLSL = /* glsl */`
 #define PI 3.14159265
-uniform float uTime,uClipY,uFogK,uNight,uShOn,uSpecks; uniform vec3 uCam,uSun,uSunCol,uAmbUp,uAmbHor,uAmbDn,uSandCol,uRockCol; uniform vec4 uLake,uHead[2],uHeadD[2]; uniform vec2 uWind,uShTexel; uniform vec3 uRutC;
+uniform float uFr,uCloud,uTime,uClipY,uFogK,uNight,uShOn,uSpecks; uniform vec3 uCam,uSun,uSunCol,uAmbUp,uAmbHor,uAmbDn,uSandCol,uRockCol; uniform vec4 uLake,uHead[2],uHeadD[2]; uniform vec2 uWind,uShTexel; uniform vec3 uRutC;
 uniform highp sampler2D tHeight; uniform sampler2D tSlope,tSunH,tMask,tTrack,tSky,tSand,tRock,tNoise,tWave,tCaus,tRut; uniform samplerCube tEnv;
 uniform highp sampler2DShadow tShadow; uniform highp sampler2D tShadowZ; uniform mat4 uShM[2];
 const float WS=2560.; const float HN=1280.;
 vec2 wuv(vec2 p){return (p+WS*.5)/WS+.5/HN;}
 float sat(float x){return clamp(x,0.,1.);} vec3 sat(vec3 x){return clamp(x,0.,1.);} float sq(float x){return x*x;}
 float hash12(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
-float ign(vec2 p){return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
+float ign(vec2 p){p+=uFr*5.588238;return fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))));}
 int mir(int i){int n=int(HN);i=((i%(2*n))+2*n)%(2*n);return i<n?i:2*n-1-i;}
 float hTex(ivec2 p){return texelFetch(tHeight,ivec2(mir(p.x),mir(p.y)),0).r;}
 // uniform cubic B-spline, identical to the physics sampler
@@ -27,7 +27,9 @@ float heightAt(vec2 w){vec2 g=(w+WS*.5)*.5;vec2 b=floor(g),f=g-b;ivec2 i=ivec2(b
   for(int y=0;y<4;y++){vec4 q=vec4(hTex(i+ivec2(-1,y-1)),hTex(i+ivec2(0,y-1)),hTex(i+ivec2(1,y-1)),hTex(i+ivec2(2,y-1)));r+=dot(q,wx)*wy[y];}return r;}
 vec3 skyCol(vec3 d){float el=asin(clamp(d.y,-1.,1.))/(PI*.5);vec2 h=normalize(d.xz+1e-5),s=normalize(uSun.xz+1e-5);float a=acos(clamp(dot(h,s),-1.,1.))/PI;return textureLod(tSky,vec2(a*(127./128.)+.5/128.,.5+.5*sign(el)*sqrt(abs(el))),0.).rgb;}
 float lakeMask(vec2 p){return uLake.z>0.?step(length(p-uLake.xy),uLake.z*1.5+20.):0.;}
-float terrainSun(vec3 P){vec4 s=texture(tSunH,wuv(P.xz));float pen=.35+s.y*.035;return smoothstep(-pen,pen,P.y-s.x+pen*.4);}
+float cloudSun(vec3 P){vec2 p=(P.xz+uSun.xz/max(uSun.y,.12)*(420.-P.y))*.00033+uWind*uTime*.0011;float n=texture(tNoise,p).r*.62+texture(tNoise,p*3.3+.4).g*.40;return 1.-uCloud*smoothstep(.50,.72,n);}
+float terrainSunRaw(vec3 P){vec4 s=texture(tSunH,wuv(P.xz));float pen=.35+s.y*.035;return smoothstep(-pen,pen,P.y-s.x+pen*.4);}
+float terrainSun(vec3 P){return terrainSunRaw(P)*cloudSun(P);}
 const vec2 PD[12]=vec2[](vec2(-.326,-.406),vec2(-.840,-.074),vec2(-.696,.457),vec2(-.203,.621),vec2(.962,-.195),vec2(.473,-.480),vec2(.519,.767),vec2(.185,-.893),vec2(.507,.064),vec2(.896,.412),vec2(-.322,-.933),vec2(-.792,-.598));
 `;
 export const LIT_GLSL = /* glsl */`
@@ -54,7 +56,7 @@ vec2 envBRDF(float r,float nv){vec4 c0=vec4(-1.,-.0275,-.572,.022),c1=vec4(1.,.0
 vec3 caustic(vec3 P){vec2 q=P.xz-uSun.xz/max(uSun.y,.25)*(P.y-uLake.w);vec2 a=q*.16+uTime*vec2(.031,.022),b=q*.19-uTime*vec2(.024,.035)+.37;float o=.0045;
   vec3 A=vec3(texture(tCaus,a+o).r,texture(tCaus,a).r,texture(tCaus,a-o).r),B=vec3(texture(tCaus,b+o).r,texture(tCaus,b).r,texture(tCaus,b-o).r);return min(A,B);}
 struct Surf{vec3 P,N,Ng,V,alb;float rough,metal,ao;vec3 sss;float wrap,coat;vec3 emi;};
-vec3 spec1(vec3 N,vec3 V,vec3 L,float a,vec3 F0){vec3 H=normalize(V+L);float nl=sat(dot(N,L)),nv=abs(dot(N,V))+1e-4,nh=sat(dot(N,H)),lh=sat(dot(L,H));vec3 F=F0+(1.-F0)*pow(1.-lh,5.);return F*D_GGX(a,nh)*V_S(a,nv,nl)*nl;}
+vec3 spec1(vec3 N,vec3 V,vec3 L,float a,vec3 F0){vec3 H=normalize(V+L);float nl=sat(dot(N,L)),nv=abs(dot(N,V))+1e-4,nh=sat(dot(N,H)),lh=sat(dot(L,H));float f90=sat(1.25-sqrt(a)*1.25);vec3 F=F0+(max(vec3(f90),F0)-F0)*pow(1.-lh,5.);return F*D_GGX(a,nh)*V_S(a,nv,nl)*nl;}
 vec3 shade(Surf s,vec2 fc){
   vec3 N=s.N,V=s.V;float nv=sat(dot(N,V));vec3 F0=mix(vec3(.04),s.alb,s.metal),dif=s.alb*(1.-s.metal);float a=max(s.rough*s.rough,.003);
   float ts=terrainSun(s.P);float sh=ts>.002?ts*carShadow(s.P,s.Ng,fc):0.;
@@ -69,7 +71,7 @@ vec3 shade(Surf s,vec2 fc){
   float th=pow(sat(dot(V,-normalize(uSun+N*.35))),4.);c+=s.sss*sun*(th*1.2+.12*sat(-ndl+.25));
   vec3 ma=max(vec3(s.ao),((s.ao*(2.0404*dif-.3324)+(-4.7951*dif+.6417))*s.ao+(2.7552*dif+.6903))*s.ao);vec3 amb=ambient(N)*ma+uSunCol*dif*(1.-s.ao)*(.17-.06*N.y);c+=dif*amb;
   vec3 R=reflect(-V,N);R=mix(R,N,a*.6);vec2 eb=envBRDF(s.rough,nv);float so=sat(pow(nv+s.ao,exp2(-16.*s.rough-1.))-1.+s.ao);
-  vec3 env=textureLod(tEnv,R,s.rough*(1.7-.7*s.rough)*6.).rgb;c+=env*(F0*eb.x+eb.y)*so;
+  vec3 env=textureLod(tEnv,R,s.rough*(1.7-.7*s.rough)*6.).rgb;c+=env*(F0*eb.x+eb.y*sat(1.3-s.rough*1.05))*so;
   if(s.coat>0.){float fc2=.04+.96*pow(1.-nv,5.);vec3 Rc=reflect(-V,s.Ng);c=c*(1.-fc2*s.coat)+textureLod(tEnv,Rc,.35).rgb*fc2*s.coat*s.ao;c+=spec1(s.Ng,V,uSun,.004,vec3(.04))*sun*PI*s.coat;}
   for(int i=0;i<2;i++)if(uHead[i].w>0.){vec3 L=uHead[i].xyz-s.P;float d2=dot(L,L);L*=inversesqrt(d2);float cs=dot(-L,uHeadD[i].xyz);float sp=smoothstep(.80,.985,cs)+smoothstep(.55,.95,cs)*.12;if(sp>0.){vec3 lc=vec3(1.,.93,.80)*uHead[i].w*sp/(d2+80.)*smoothstep(1.,.3,d2/14000.);c+=(dif*sat(dot(N,L))+spec1(N,V,L,max(a,.02),F0))*lc;}}
   c+=s.emi;return c.x+c.y+c.z<1e6?max(c,0.):vec3(0.);}

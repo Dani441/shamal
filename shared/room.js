@@ -8,7 +8,7 @@ const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').
 export const cleanLook = l => ({ truck: TRUCK_IDS.includes(l?.truck) ? l.truck : 'sandstorm', paint: /^#[0-9a-f]{6}$/i.test(l?.paint) ? l.paint : PAINT[0], livery: Math.max(0, Math.min(3, l?.livery | 0)), num: Math.max(0, Math.min(999, l?.num | 0)) });
 export const cleanName = n => clean(n, 14) || 'Driver';
 export class Room {
-  constructor(code, { pub = false, solo = false, now = Date.now } = {}) { this.code = code; this.pub = pub; this.solo = solo; this.now = now; this.P = new Map(); this.state = 'lobby'; this.set = { laps: 2, theme: 'random', tod: 'random', bots: 5, mode: 'race', skill: 1 }; this.nid = 1; this.chat = []; this.timer = 0; this.reroll(); }
+  constructor(code, { pub = false, solo = false, now = Date.now } = {}) { this.code = code; this.pub = pub; this.solo = solo; this.now = now; this.P = new Map(); this.state = 'lobby'; this.set = { laps: 2, theme: 'random', tod: 'random', bots: 5, mode: 'race', skill: 0 }; this.nid = 1; this.chat = []; this.timer = 0; this.reroll(); }
   reroll() { this.world = makeWorld((Math.random() * 2 ** 31) | 0, this.set.theme, this.set.tod); }
   humans() { return [...this.P.values()].filter(p => !p.bot); }
   all(m) { for (const p of this.P.values()) p.send?.(m); }
@@ -42,7 +42,7 @@ export class Room {
   }
   start() {
     this.autoAt = 0; for (const [i, b] of this.P) if (b.bot) this.P.delete(i); const h = this.humans(), n = Math.min(this.set.bots, MAXP - h.length), names = BOTS.slice().sort(() => Math.random() - .5);
-    for (let i = 0; i < n; i++) { const id = this.id(); this.P.set(id, { id, bot: true, name: names[i], owner: h[i % h.length].id, skill: [.72, .88, 1.02][this.set.skill] + Math.random() * .08, look: { truck: TRUCK_IDS[(Math.random() * 3) | 0], paint: PAINT[(Math.random() * 10) | 0], livery: (Math.random() * 4) | 0, num: 2 + (Math.random() * 97 | 0) } }); }
+    for (let i = 0; i < n; i++) { const id = this.id(); this.P.set(id, { id, bot: true, name: names[i], owner: h[i % h.length].id, skill: [.60, .82, 1.0][this.set.skill] + Math.random() * .08, look: { truck: TRUCK_IDS[(Math.random() * 3) | 0], paint: PAINT[(Math.random() * 10) | 0], livery: (Math.random() * 4) | 0, num: 2 + (Math.random() * 97 | 0) } }); }
     this.track = trackOf(this.world); this.state = 'loading'; this.loadBy = this.now() + 45000; this.box8 = new Map(); for (const p of this.P.values()) { p.prog = new Progress(this.track); p.fin = 0; p.out = 0; p.item = null; p.raw = null; p.ready = false; p.laps = []; p.gone_ = 0; } this.push();
   }
   toLobby() { this.state = 'lobby'; for (const [i, b] of this.P) { if (b.bot) this.P.delete(i); else { b.prog = null; b.ready = false; b.loaded = 0; } } this.reroll(); this.push(); }
