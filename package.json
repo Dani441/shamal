@@ -1,0 +1,22 @@
+{
+  "name": "shamal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Multiplayer 3D desert rally for the browser",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "build": "node tools/build.mjs",
+    "start": "node server/index.js",
+    "dev": "node tools/build.mjs && node server/index.js",
+    "test": "node tools/sim.mjs laps 1 2 3",
+    "wasm": "sh tools/wasm.sh"
+  },
+  "dependencies": {
+    "@fontsource/saira-condensed": "^5.0.0",
+    "esbuild": "^0.25.0",
+    "fflate": "^0.8.2",
+    "three": "^0.188.0",
+    "ws": "^8.18.0"
+  }
+}
